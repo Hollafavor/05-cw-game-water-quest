@@ -1,9 +1,15 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Water Quest</title>
+  <meta name="description" content="Collect charity: water jerry cans before the timer runs out in this fast-paced arcade game.">
+  <meta property="og:title" content="Water Quest">
+  <meta property="og:description" content="Collect charity: water jerry cans before the timer runs out in this fast-paced arcade game.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;1,500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="style.css" rel="stylesheet" type="text/css" />
 </head>
 <body>
@@ -14,18 +20,43 @@
     </header>
     <main>
       <h1>Water Quest</h1>
-      <p class="game-instructions">Collect 20 items to complete the game!</p>
+      <p class="game-instructions">
+        Collect <strong id="goal-target">20</strong> cans in <strong id="duration-target">30</strong>s to win. Avoid red obstacles (-1).
+      </p>
+
+      <div class="difficulty-selector" role="group" aria-label="Difficulty mode">
+        <button type="button" class="difficulty-btn" data-difficulty="easy" aria-pressed="false">Easy</button>
+        <button type="button" class="difficulty-btn is-active" data-difficulty="normal" aria-pressed="true">Normal</button>
+        <button type="button" class="difficulty-btn" data-difficulty="hard" aria-pressed="false">Hard</button>
+      </div>
+
       <div class="stats">
-        <p>Score: <span id="current-cans">0</span></p>
+        <p>Score: <span id="current-cans">0</span> / <span id="goal-cans">20</span></p>
         <p>Time Left: <span id="timer">30</span>s</p>
       </div>
+
+      <div class="progress-wrapper" aria-label="Goal progress">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
       <div id="achievements" class="achievement" aria-live="polite"></div>
       <div class="game-grid"></div>
       <div class="game-controls">
-        <button id="start-game">Start Game</button>
+        <button id="start-game" type="button">Start Game</button>
         <button id="reset-game" type="button">Reset</button>
       </div>
     </main>
+
+    <footer class="brand-footer">
+      <p class="footer-mission">100% of public donations fund clean water projects.</p>
+      <nav class="footer-links" aria-label="charity: water links">
+        <a href="https://www.charitywater.org/" target="_blank" rel="noopener noreferrer">Visit charity: water</a>
+        <span aria-hidden="true">·</span>
+        <a class="donate-link" href="https://www.charitywater.org/donate" target="_blank" rel="noopener noreferrer">Donate Clean Water</a>
+      </nav>
+    </footer>
   </div>
   <div id="confetti" aria-hidden="true"></div>
   <script src="script.js"></script>

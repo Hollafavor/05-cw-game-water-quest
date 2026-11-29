@@ -4,13 +4,16 @@
 
 :root {
   --ink: #111111;
+  --muted-ink: #4A4A4A;
   --yellow: #FFC907;
+  --yellow-soft: #FFF8D6;
   --blue: #2E9DF7;
   --light-blue: #8BD1CB;
   --green: #159A48;
   --red: #F5402C;
   --page: #EAF7FC;
-  --font-brand: "Avenir Next", Avenir, "Trebuchet MS", sans-serif;
+  --font-brand: "Proxima Nova", "Avenir Next", "Avenir", "Plus Jakarta Sans", sans-serif;
+  --font-serif: Georgia, "Lora", serif;
 }
 
 body {
@@ -20,11 +23,12 @@ body {
   padding: 24px 16px;
   background-color: var(--page);
   color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
 .container {
   width: min(100%, 760px);
-  margin: 20px auto;
+  margin: 16px auto;
   padding: clamp(20px, 5vw, 44px);
   background: #FFFFFF;
   border: 2px solid var(--ink);
@@ -50,36 +54,87 @@ body {
 .brand-header p {
   margin: 0;
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 500;
   text-align: right;
 }
 
 h1 {
   text-align: center;
-  font-size: 32px;
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.15;
-  margin: 28px 0 12px;
+  margin: 26px 0 10px;
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .game-instructions {
-  font-size: 16px;
-  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 18px;
   text-align: center;
+  color: var(--muted-ink);
+}
+
+.game-instructions strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.difficulty-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 460px;
+  margin: 0 auto 16px;
+  padding: 4px;
+  background: var(--page);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+}
+
+.difficulty-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.difficulty-btn:hover {
+  background-color: #FFFFFF;
+  transform: none;
+}
+
+.difficulty-btn.is-active {
+  background-color: var(--yellow);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin: 0 auto 20px;
+  margin: 0 auto 12px;
   max-width: 460px;
+  font-variant-numeric: tabular-nums;
 }
 
 .stats p {
   margin: 0;
-  padding: 12px 8px;
+  padding: 12px 10px;
   border: 1px solid var(--ink);
   border-radius: 4px;
   background: var(--page);
@@ -93,8 +148,37 @@ h1 {
   color: var(--green);
 }
 
+#goal-cans {
+  color: var(--ink);
+}
+
 #timer {
   color: var(--blue);
+}
+
+.progress-wrapper {
+  max-width: 460px;
+  margin: 0 auto 16px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: var(--page);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--yellow);
+  transition: width 0.18s ease-out, background-color 0.2s ease;
+}
+
+.progress-fill.is-complete {
+  background: var(--green);
 }
 
 .score-pop {
@@ -106,11 +190,11 @@ h1 {
 }
 
 .achievement {
-  min-height: 24px;
-  margin-bottom: 16px;
+  min-height: 26px;
+  margin-bottom: 14px;
   text-align: center;
-  font-size: 18px;
-  font-weight: bold;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .achievement.win {
@@ -121,16 +205,29 @@ h1 {
   color: var(--red);
 }
 
-@keyframes scorePop {
-  50% {
-    color: var(--green);
-    transform: scale(1.35);
+.achievement.milestone {
+  color: var(--blue);
+}
+
+.achievement.milestone-pop {
+  animation: milestonePop 0.35s ease-out;
+}
+
+@keyframes milestonePop {
+  0% {
+    opacity: 0.4;
+    transform: translateY(4px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes scoreHit {
+@keyframes scorePop {
   50% {
-    transform: scale(1.35);
+    color: var(--green);
+    transform: scale(1.3);
   }
 }
 
@@ -152,14 +249,24 @@ h1 {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
+  transition: background-color 0.18s, border-color 0.18s;
   position: relative;
   overflow: hidden;
 }
 
 .grid-cell:hover {
-  background-color: #FFF8D6;
+  background-color: var(--yellow-soft);
   border-color: var(--yellow);
+}
+
+.grid-cell.cell-collected {
+  background-color: #E7F8EE;
+  border-color: var(--green);
+}
+
+.grid-cell.cell-hit {
+  background-color: #FDECEA;
+  border-color: var(--red);
 }
 
 .water-can-wrapper {
@@ -167,20 +274,31 @@ h1 {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(70px, 72%);
+  width: min(74px, 74%);
   aspect-ratio: 1;
 }
 
 .water-can {
   width: 100%;
   height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
   background-image: url('img/water-can.png');
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
   cursor: pointer;
-  animation: popUp 0.5s cubic-bezier(0.17, 0.67, 0.34, 2);
+  animation: popUp 0.32s cubic-bezier(0.17, 0.67, 0.34, 1.6);
   transform-origin: center;
+}
+
+.water-can:hover {
+  background-color: transparent;
+  transform: scale(1.06);
 }
 
 .water-obstacle {
@@ -199,7 +317,7 @@ h1 {
   line-height: 1;
   font-weight: 900;
   cursor: pointer;
-  animation: popUp 0.35s cubic-bezier(0.17, 0.67, 0.34, 2);
+  animation: popUp 0.28s cubic-bezier(0.17, 0.67, 0.34, 1.6);
 }
 
 .water-obstacle:hover {
@@ -207,19 +325,47 @@ h1 {
   transform: scale(1.08);
 }
 
+.cell-feedback {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(20px, 4vw, 26px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: floatFade 0.36s ease-out forwards;
+}
+
+.cell-feedback.is-gain {
+  color: var(--green);
+}
+
+.cell-feedback.is-loss {
+  color: var(--red);
+}
+
 @keyframes popUp {
   0% {
-    transform: scale(0.5); /* Start scaling from the center */
+    transform: scale(0.5);
   }
   100% {
-    transform: scale(1); /* End scaling at full size */
+    transform: scale(1);
   }
 }
 
+@keyframes floatFade {
+  0% {
+    opacity: 1;
+    transform: translateY(4px) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.1);
+  }
+}
 
 button {
   min-height: 48px;
-  padding: 12px 28px;
+  padding: 12px 24px;
   border: 2px solid var(--ink);
   border-radius: 4px;
   background-color: var(--yellow);
@@ -230,7 +376,7 @@ button {
   cursor: pointer;
   display: block;
   margin: 24px auto 0;
-  transition: background-color 0.2s, transform 0.2s;
+  transition: background-color 0.16s, transform 0.16s, opacity 0.16s;
 }
 
 .game-controls {
@@ -241,22 +387,71 @@ button {
 
 .game-controls button {
   flex: 1;
-  max-width: 180px;
+  max-width: 190px;
   width: auto;
   margin: 24px 0 0;
+  white-space: nowrap;
 }
 
 #reset-game {
   background-color: var(--light-blue);
 }
 
-button:hover {
+button:hover:not(:disabled) {
   background-color: var(--blue);
   transform: translateY(-2px);
 }
 
-#reset-game:hover {
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+#reset-game:hover:not(:disabled) {
   background-color: var(--blue);
+}
+
+.brand-footer {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 3px solid var(--yellow);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted-ink);
+}
+
+.footer-mission {
+  margin: 0;
+  font-family: var(--font-serif);
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.footer-links a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  transition: color 0.15s ease;
+}
+
+.footer-links a:hover {
+  color: var(--blue);
+}
+
+.footer-links a.donate-link {
+  text-decoration-color: var(--yellow);
 }
 
 #confetti {
@@ -283,6 +478,7 @@ button:hover {
 }
 
 button:focus-visible,
+a:focus-visible,
 .grid-cell:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
@@ -314,7 +510,7 @@ button:focus-visible,
 
   h1 {
     font-size: 28px;
-    margin-top: 22px;
+    margin-top: 20px;
   }
 
   .game-grid {
@@ -331,6 +527,11 @@ button:focus-visible,
 
   .game-controls button {
     max-width: none;
+  }
+
+  .brand-footer {
+    flex-direction: column;
+    text-align: center;
   }
 }
 

@@ -1,93 +1,242 @@
-// Game configuration and state variables
-const GOAL_CANS = 20;        // Total items needed to win
-const GAME_DURATION = 30;
+// Difficulty configurations controlling goals, pace, duration, and obstacle rate
+const DIFFICULTY_MODES = {
+  easy: {
+    label: 'Easy',
+    goal: 15,
+    duration: 35,
+    spawnRateMs: 1100,
+    obstacleChance: 0.15
+  },
+  normal: {
+    label: 'Normal',
+    goal: 20,
+    duration: 30,
+    spawnRateMs: 900,
+    obstacleChance: 0.25
+  },
+  hard: {
+    label: 'Hard',
+    goal: 25,
+    duration: 25,
+    spawnRateMs: 700,
+    obstacleChance: 0.35
+  }
+};
+
 const winningMessages = [
-  'Amazing work! You won!',
-  'Well done! You collected enough cans!',
+  'Amazing work! You brought clean water!',
+  'Well done! You reached the goal!',
   'You did it! Water Quest complete!'
 ];
+
 const losingMessages = [
   'Time is up. Try again!',
-  'Not quite this time. Try again!',
-  'Keep going! You can collect 20 next time.'
+  'Not quite this time. Give it another shot!',
+  'Keep going! You can reach the goal next round.'
 ];
-let currentCans = 0;         // Current number of items collected
-let gameActive = false;      // Tracks if game is currently running
-let spawnInterval;          // Holds the interval for spawning items
+
+const milestoneMessages = [
+  { ratio: 0.25, message: 'Great start! Keep the water flowing!' },
+  { ratio: 0.5, message: 'Halfway there!' },
+  { ratio: 0.75, message: 'Almost there! Keep going!' },
+  { ratio: 1, message: 'Goal reached! Keep collecting for a high score!' }
+];
+
+let currentDifficulty = 'normal';
+let currentCans = 0;
+let gameActive = false;
+let spawnInterval;
 let timerInterval;
 let confettiTimeout;
+const triggeredMilestones = new Set();
+
+const SOUND_FILES = {
+  collect: 'audio/collect.mp3',
+  miss: 'audio/miss.mp3',
+  click: 'audio/click.mp3',
+  win: 'audio/win.mp3'
+};
+
+const soundBank = Object.fromEntries(
+  Object.entries(SOUND_FILES).map(([key, src]) => {
+    const audio = new Audio(src);
+    audio.preload = 'auto';
+    return [key, audio];
+  })
+);
+
 const scoreDisplay = document.getElementById('current-cans');
+const goalDisplay = document.getElementById('goal-cans');
+const goalTargetText = document.getElementById('goal-target');
+const durationTargetText = document.getElementById('duration-target');
 const timerDisplay = document.getElementById('timer');
 const achievementDisplay = document.getElementById('achievements');
 const confettiContainer = document.getElementById('confetti');
+const progressTrack = document.querySelector('.progress-track');
+const progressFill = document.getElementById('progress-fill');
+const startButton = document.getElementById('start-game');
+const resetButton = document.getElementById('reset-game');
+const difficultyButtons = document.querySelectorAll('.difficulty-btn');
+const gameGrid = document.querySelector('.game-grid');
+
+function getActiveMode() {
+  return DIFFICULTY_MODES[currentDifficulty];
+}
+
+function playSound(key) {
+  const baseAudio = soundBank[key];
+  if (!baseAudio) return;
+  try {
+    if (key === 'win') {
+      baseAudio.currentTime = 0;
+      baseAudio.volume = 0.7;
+      baseAudio.play().catch(() => {});
+    } else {
+      const instance = baseAudio.cloneNode();
+      instance.volume = key === 'miss' ? 0.5 : 0.7;
+      instance.play().catch(() => {});
+    }
+  } catch {
+    // Ignore playback errors when blocked by browser autoplay policy
+  }
+}
+
+function stopWinSound() {
+  const winAudio = soundBank.win;
+  if (!winAudio) return;
+  winAudio.pause();
+  winAudio.currentTime = 0;
+}
 
 // Creates the 3x3 game grid where items will appear
 function createGrid() {
-  const grid = document.querySelector('.game-grid');
-  grid.innerHTML = ''; // Clear any existing grid cells
+  gameGrid.innerHTML = '';
   for (let i = 0; i < 9; i++) {
     const cell = document.createElement('div');
-    cell.className = 'grid-cell'; // Each cell represents a grid square
-    grid.appendChild(cell);
+    cell.className = 'grid-cell';
+    gameGrid.appendChild(cell);
   }
 }
 
-// Ensure the grid is created when the page loads
-createGrid();
+function updateProgressUI() {
+  const { goal } = getActiveMode();
+  const pct = Math.min(100, Math.round((currentCans / goal) * 100));
+  progressFill.style.width = `${pct}%`;
+  progressFill.classList.toggle('is-complete', currentCans >= goal);
+  progressTrack.setAttribute('aria-valuemax', String(goal));
+  progressTrack.setAttribute('aria-valuenow', String(currentCans));
+}
+
+function syncModeUI() {
+  const mode = getActiveMode();
+  goalDisplay.textContent = mode.goal;
+  goalTargetText.textContent = mode.goal;
+  durationTargetText.textContent = mode.duration;
+  timerDisplay.textContent = mode.duration;
+  difficultyButtons.forEach(btn => {
+    const isSelected = btn.dataset.difficulty === currentDifficulty;
+    btn.classList.toggle('is-active', isSelected);
+    btn.setAttribute('aria-pressed', String(isSelected));
+  });
+  updateProgressUI();
+}
+
+function setDifficulty(modeKey) {
+  if (!DIFFICULTY_MODES[modeKey] || modeKey === currentDifficulty) return;
+  currentDifficulty = modeKey;
+  resetGame();
+}
 
 // Spawns a new item in a random grid cell
 function spawnWaterCan() {
-  if (!gameActive) return; // Stop if the game is not active
-  const cells = document.querySelectorAll('.grid-cell');
-  
-  // Clear all cells before spawning a new water can
-  cells.forEach(cell => (cell.innerHTML = ''));
+  if (!gameActive) return;
+  const cells = gameGrid.querySelectorAll('.grid-cell');
+  const { obstacleChance } = getActiveMode();
 
-  // Select a random cell from the grid to place the water can
+  const uncollectedCan = gameGrid.querySelector('.water-can-wrapper');
+  if (uncollectedCan) {
+    playSound('miss');
+  }
+
+  cells.forEach(cell => {
+    const activeItem = cell.querySelector('.water-can-wrapper, .water-obstacle');
+    if (activeItem) activeItem.remove();
+  });
+
   const randomCell = cells[Math.floor(Math.random() * cells.length)];
 
-  if (Math.random() < 0.25) {
-    randomCell.innerHTML = '<button type="button" class="water-obstacle" aria-label="Obstacle: lose 1 point">!</button>';
+  if (Math.random() < obstacleChance) {
+    const obstacleBtn = document.createElement('button');
+    obstacleBtn.type = 'button';
+    obstacleBtn.className = 'water-obstacle';
+    obstacleBtn.setAttribute('aria-label', 'Obstacle: lose 1 point');
+    obstacleBtn.textContent = '!';
+    randomCell.appendChild(obstacleBtn);
   } else {
-    randomCell.innerHTML = `
-      <div class="water-can-wrapper">
-        <div class="water-can"></div>
-      </div>
-    `;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'water-can-wrapper';
+
+    const canBtn = document.createElement('button');
+    canBtn.type = 'button';
+    canBtn.className = 'water-can';
+    canBtn.setAttribute('aria-label', 'Collect water can (+1 point)');
+
+    wrapper.appendChild(canBtn);
+    randomCell.appendChild(wrapper);
   }
 }
 
-// Initializes and starts a new game
 function startGame() {
-  if (gameActive) return; // Prevent starting a new game if one is already active
+  if (gameActive) return;
+  const mode = getActiveMode();
   gameActive = true;
   currentCans = 0;
+  triggeredMilestones.clear();
   scoreDisplay.textContent = currentCans;
   scoreDisplay.classList.remove('score-hit', 'score-pop');
-  timerDisplay.textContent = GAME_DURATION;
+  timerDisplay.textContent = mode.duration;
   achievementDisplay.textContent = '';
-  achievementDisplay.classList.remove('win', 'loss');
-  createGrid(); // Set up the game grid
-  spawnInterval = setInterval(spawnWaterCan, 1000); // Spawn water cans every second
-  let timeLeft = GAME_DURATION;
+  achievementDisplay.classList.remove('win', 'loss', 'milestone', 'milestone-pop');
+  startButton.disabled = true;
+  startButton.textContent = 'Playing...';
+  updateProgressUI();
+  createGrid();
+
+  spawnWaterCan();
+  spawnInterval = setInterval(spawnWaterCan, mode.spawnRateMs);
+
+  let timeLeft = mode.duration;
   timerInterval = setInterval(() => {
     timeLeft--;
     timerDisplay.textContent = timeLeft;
-    if (timeLeft === 0) endGame();
+    if (timeLeft <= 0) endGame();
   }, 1000);
 }
 
 function endGame() {
   if (!gameActive) return;
-  gameActive = false; // Mark the game as inactive
-  clearInterval(spawnInterval); // Stop spawning water cans
+  gameActive = false;
+  clearInterval(spawnInterval);
   clearInterval(timerInterval);
 
-  const hasWon = currentCans >= GOAL_CANS;
+  gameGrid.querySelectorAll('.water-can-wrapper, .water-obstacle').forEach(el => el.remove());
+
+  const { goal, label } = getActiveMode();
+  const hasWon = currentCans >= goal;
   const messages = hasWon ? winningMessages : losingMessages;
-  achievementDisplay.textContent = messages[Math.floor(Math.random() * messages.length)];
+  const picked = messages[Math.floor(Math.random() * messages.length)];
+
+  achievementDisplay.classList.remove('win', 'loss', 'milestone');
+  achievementDisplay.textContent = `${picked} (${currentCans}/${goal} on ${label})`;
   achievementDisplay.classList.add(hasWon ? 'win' : 'loss');
-  if (hasWon) showConfetti();
+
+  startButton.disabled = false;
+  startButton.textContent = 'Play Again';
+
+  if (hasWon) {
+    playSound('win');
+    showConfetti();
+  }
 }
 
 function resetGame() {
@@ -95,18 +244,22 @@ function resetGame() {
   clearInterval(spawnInterval);
   clearInterval(timerInterval);
   clearTimeout(confettiTimeout);
+  stopWinSound();
   confettiContainer.innerHTML = '';
   currentCans = 0;
+  triggeredMilestones.clear();
   scoreDisplay.textContent = currentCans;
   scoreDisplay.classList.remove('score-hit', 'score-pop');
-  timerDisplay.textContent = GAME_DURATION;
   achievementDisplay.textContent = '';
-  achievementDisplay.classList.remove('win', 'loss');
+  achievementDisplay.classList.remove('win', 'loss', 'milestone', 'milestone-pop');
+  startButton.disabled = false;
+  startButton.textContent = 'Start Game';
+  syncModeUI();
   createGrid();
 }
 
 function showConfetti() {
-  const colors = ['#FFC907', '#2E9DF7', '#8BD1CB', '#4FCB53'];
+  const colors = ['#FFC907', '#2E9DF7', '#8BD1CB', '#159A48'];
   confettiContainer.innerHTML = '';
 
   for (let index = 0; index < 48; index++) {
@@ -125,21 +278,94 @@ function showConfetti() {
   }, 3500);
 }
 
-// Set up click handler for the start button
-document.getElementById('start-game').addEventListener('click', startGame);
-document.getElementById('reset-game').addEventListener('click', resetGame);
+function showCellFeedback(cell, isGain) {
+  const feedback = document.createElement('span');
+  feedback.className = `cell-feedback ${isGain ? 'is-gain' : 'is-loss'}`;
+  feedback.textContent = isGain ? '+1' : '-1';
 
-// Handle clicks on spawned cans and obstacles.
-document.querySelector('.game-grid').addEventListener('click', event => {
+  const stateClass = isGain ? 'cell-collected' : 'cell-hit';
+  cell.classList.add(stateClass);
+  cell.appendChild(feedback);
+
+  setTimeout(() => {
+    feedback.remove();
+    cell.classList.remove(stateClass);
+  }, 360);
+}
+
+function updateMilestoneMessage() {
+  const { goal } = getActiveMode();
+
+  for (let i = 0; i < milestoneMessages.length; i++) {
+    const milestone = milestoneMessages[i];
+    const targetScore = Math.round(goal * milestone.ratio);
+
+    if (currentCans === targetScore && !triggeredMilestones.has(milestone.ratio)) {
+      triggeredMilestones.add(milestone.ratio);
+      achievementDisplay.classList.remove('win', 'loss', 'milestone-pop');
+      void achievementDisplay.offsetWidth;
+      achievementDisplay.classList.add('milestone', 'milestone-pop');
+      achievementDisplay.textContent = milestone.message;
+      break;
+    }
+  }
+}
+
+difficultyButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    playSound('click');
+    setDifficulty(btn.dataset.difficulty);
+  });
+});
+
+startButton.addEventListener('click', () => {
+  playSound('click');
+  startGame();
+});
+
+resetButton.addEventListener('click', () => {
+  playSound('click');
+  resetGame();
+});
+
+// Handle clicks on spawned cans, obstacles, and missed grid cells
+gameGrid.addEventListener('click', event => {
+  if (!gameActive) return;
+
   const waterCan = event.target.closest('.water-can');
   const obstacle = event.target.closest('.water-obstacle');
-  if (!gameActive || (!waterCan && !obstacle)) return;
+  const cell = event.target.closest('.grid-cell');
 
-  currentCans = Math.max(0, currentCans + (waterCan ? 1 : -1));
+  if (!cell) return;
+
+  if (!waterCan && !obstacle) {
+    playSound('miss');
+    cell.classList.add('cell-hit');
+    setTimeout(() => cell.classList.remove('cell-hit'), 220);
+    return;
+  }
+
+  const isGain = Boolean(waterCan);
+
+  if (waterCan) {
+    waterCan.closest('.water-can-wrapper').remove();
+  } else {
+    obstacle.remove();
+  }
+
+  currentCans = Math.max(0, currentCans + (isGain ? 1 : -1));
   scoreDisplay.textContent = currentCans;
   scoreDisplay.classList.remove('score-pop');
-  scoreDisplay.classList.toggle('score-hit', Boolean(obstacle));
+  scoreDisplay.classList.toggle('score-hit', !isGain);
   void scoreDisplay.offsetWidth;
   scoreDisplay.classList.add('score-pop');
-  (waterCan || obstacle).closest('.grid-cell').innerHTML = '';
+
+  updateProgressUI();
+  showCellFeedback(cell, isGain);
+  playSound(isGain ? 'collect' : 'miss');
+  if (isGain) updateMilestoneMessage();
 });
+
+// Initialize UI and grid on load
+syncModeUI();
+createGrid();
